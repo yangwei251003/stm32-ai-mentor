@@ -16,7 +16,7 @@ python .agents/skills/stm32-ai-mentor/scripts/state_tool.py --profile-dir Studen
 python .agents/skills/stm32-ai-mentor/scripts/state_tool.py --profile-dir Student_Profile validate
 ```
 
-初始化是源码默认的演示画像（历史名Kevin、F103入门路线），不是原学习者档案，也不是你已拥有特定实物的证据。正式课堂先核对学习目标、器件丝印、供电与已有基础，未知信息保留未知。`Student_Profile/`、`Projects/`和`Competitions/`应始终留在自己的本地工作区，禁止提交真实状态。
+默认新档的板卡和工具链为空。需要 Kevin 与 F103 示例时，在单独的目录运行 `python .agents/skills/stm32-ai-mentor/scripts/state_tool.py --profile-dir Student_Profile/demo init --demo`。演示档标记为 demo，已有档案保持原值。正式课堂先核对学习目标、器件丝印、供电与已有基础，未知信息保留未知。`Student_Profile/`、`Projects/`和`Competitions/`应始终留在自己的本地工作区，禁止提交真实状态。
 
 在项目中让宿主加载`.agents/skills/stm32-ai-mentor/SKILL.md`，例如：
 

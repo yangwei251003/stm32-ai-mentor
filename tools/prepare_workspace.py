@@ -1,4 +1,4 @@
-"""Initialize a new demonstration profile; never copy private learner data."""
+"""Initialize a new learner profile; never copy private learner data."""
 from pathlib import Path
 import subprocess,sys,argparse,shutil
 ROOT=Path(__file__).resolve().parents[1]

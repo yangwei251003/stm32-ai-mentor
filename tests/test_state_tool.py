@@ -79,10 +79,18 @@ def record_worker(script: str, profile: str, index: int):
 def test_init_is_utf8_and_does_not_overwrite(tmp_path):
     profile = tmp_path / "中文学习档案"
     _, first = run_cli(profile, "init")
-    assert first["state"]["profile"]["name"] == "Kevin"
+    learner = first["state"]["profile"]
+    assert learner["source"] == "user"
+    assert learner["primary_mcu"] == learner["toolchain"] == ""
+    assert "Kevin" not in (profile / "manifest.json").read_text(encoding="utf-8")
+    demo = tmp_path / "演示"
+    _, sample = run_cli(demo, "init", "--demo")
+    assert sample["state"]["profile"]["name"] == "Kevin"
+    assert sample["state"]["profile"]["source"] == "demo"
+    assert "演示档案" in (demo / "learning_state.md").read_text(encoding="utf-8")
     state_path = profile / "state.json"
     original = state_path.read_text(encoding="utf-8")
-    _, second = run_cli(profile, "init")
+    _, second = run_cli(profile, "init", "--demo")
     assert second["created"] is False
     assert state_path.read_text(encoding="utf-8") == original
     assert (profile / "learning_state.md").exists()

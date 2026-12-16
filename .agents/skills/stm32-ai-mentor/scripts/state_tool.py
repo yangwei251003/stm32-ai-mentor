@@ -511,6 +511,10 @@ def _apply_event(
             if not isinstance(profile, dict):
                 raise StateError("invalid_payload", "profile 必须是对象。")
             result["profile"].update(profile)
+            if profile.get("source") == "user":
+                prompt = "请先确认学习目标、开发板型号与工具链，再选择第一课。"
+                result["next_lesson_suggestion"] = prompt
+                result["resume_pointer"]["next_action"] = prompt
         result["memory_mode"] = payload.get("memory_mode", "automatic_local")
 
     elif event_type == "learning.profile_updated":
@@ -1093,7 +1097,8 @@ def _markdown_views(state: dict[str, Any]) -> dict[str, str]:
     course_text = (
         f"{course['project_id']} · {course['title']}（{course['status']}）" if course else "当前没有进行中的课程"
     )
-    learning = f"""# {profile['name']} 的 STM32 学习状态
+    label = "【演示档案】" if profile.get("source") == "demo" else ""
+    learning = f"""# {label}{profile['name']} 的 STM32 学习状态
 
 - 状态版本：{state['revision']}
 - 当前课程：{course_text}
@@ -1150,11 +1155,12 @@ def _write_views(profile_dir: Path, state: dict[str, Any]) -> None:
         _atomic_text(sessions / f"{safe_id}.md", content)
 
 
-def _manifest() -> dict[str, Any]:
+def _manifest(state: dict[str, Any]) -> dict[str, Any]:
     return {
         "schema_version": SCHEMA_VERSION,
-        "student_id": "kevin",
-        "name": "Kevin",
+        "student_id": state["profile"]["student_id"],
+        "name": state["profile"]["name"],
+        **({"source": state["profile"]["source"]} if "source" in state["profile"] else {}),
         "memory_mode": "automatic_local",
         "canonical_ledger": "events/events.jsonl",
         "materialized_state": "state.json",
@@ -1163,13 +1169,13 @@ def _manifest() -> dict[str, Any]:
     }
 
 
-def _manifest_matches(profile_dir: Path) -> bool:
+def _manifest_matches(profile_dir: Path, state: dict[str, Any]) -> bool:
     path = profile_dir / "manifest.json"
     try:
         actual = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError):
         return False
-    return actual == _manifest()
+    return actual == _manifest(state)
 
 
 def _current_locked(
@@ -1209,14 +1215,14 @@ def _current_locked(
         else:
             recovered = True
         canonical_state["extensions"] = copy.deepcopy(snapshot["extensions"])
-    recovered = recovered or not _manifest_matches(profile_dir)
+    recovered = recovered or not _manifest_matches(profile_dir, canonical_state)
     if recovered and persist_recovery:
-        _atomic_json(profile_dir / "manifest.json", _manifest())
+        _atomic_json(profile_dir / "manifest.json", _manifest(canonical_state))
         _write_views(profile_dir, canonical_state)
     return canonical_state, events, recovered
 
 
-def init_profile(profile_dir: Path) -> dict[str, Any]:
+def init_profile(profile_dir: Path, *, demo: bool = False) -> dict[str, Any]:
     with _write_lock(profile_dir):
         ledger = profile_dir / "events" / "events.jsonl"
         if ledger.exists() or (profile_dir / "state.json").exists():
@@ -1225,18 +1231,28 @@ def init_profile(profile_dir: Path) -> dict[str, Any]:
         profile_dir.mkdir(parents=True, exist_ok=True)
         (profile_dir / "events").mkdir(exist_ok=True)
         (profile_dir / "sessions").mkdir(exist_ok=True)
+        # Keep the old replay seed for ledgers created before profiles had a source.
+        profile = {**_blank_state()["profile"], "source": "demo"} if demo else {
+            "source": "user",
+            "student_id": "",
+            "name": "未命名学员",
+            "primary_mcu": "",
+            "toolchain": "",
+            "level": "待确认",
+            "learning_style": "待确认",
+        }
         event = {
             "schema_version": SCHEMA_VERSION,
             "event_id": uuid.uuid4().hex,
             "event_type": "learning.profile_initialized",
             "timestamp": _now(),
             "revision": 1,
-            "idempotency_key": "profile-init-kevin-v1",
-            "payload": {"profile": _blank_state()["profile"], "memory_mode": "automatic_local"},
+            "idempotency_key": "profile-init-v2",
+            "payload": {"profile": profile, "memory_mode": "automatic_local"},
         }
         _append_event(profile_dir, event)
         state = _materialize([event])
-        _atomic_json(profile_dir / "manifest.json", _manifest())
+        _atomic_json(profile_dir / "manifest.json", _manifest(state))
         _write_views(profile_dir, state)
         return {"created": True, "recovered": False, "state": state}
 
@@ -1405,7 +1421,7 @@ def record_event(
                 if match["event_type"] != event_type or _canonical(match["payload"]) != _canonical(payload):
                     raise StateError("idempotency_conflict", "幂等键已被不同内容使用。")
                 if recovered:
-                    _atomic_json(profile_dir / "manifest.json", _manifest())
+                    _atomic_json(profile_dir / "manifest.json", _manifest(state))
                     _write_views(profile_dir, state)
                 return {"duplicate": True, "recovered": recovered, "event": match, "state": state}
         if expected_revision is None:
@@ -1428,7 +1444,7 @@ def record_event(
         candidate = _apply_event(state, event)
         _append_event(profile_dir, event)
         if recovered:
-            _atomic_json(profile_dir / "manifest.json", _manifest())
+            _atomic_json(profile_dir / "manifest.json", _manifest(state))
         _write_views(profile_dir, candidate)
         mastery_changes = {
             dimension: {
@@ -1514,7 +1530,7 @@ def rebuild_profile(profile_dir: Path) -> dict[str, Any]:
         state, events, _ = _current_locked(profile_dir)
         _write_views(profile_dir, state)
         if not (profile_dir / "manifest.json").exists():
-            _atomic_json(profile_dir / "manifest.json", _manifest())
+            _atomic_json(profile_dir / "manifest.json", _manifest(state))
         return {"rebuilt": True, "event_count": len(events), "state": state}
 
 
@@ -1552,7 +1568,8 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="STM32 AI Mentor 学习状态工具")
     parser.add_argument("--profile-dir", type=Path, default=DEFAULT_PROFILE)
     subparsers = parser.add_subparsers(dest="command", required=True)
-    subparsers.add_parser("init", help="初始化 Kevin 的本地学习档案")
+    init = subparsers.add_parser("init", help="初始化本地学习档案")
+    init.add_argument("--demo", action="store_true", help="新建带有示例学员和板卡的演示档案")
     subparsers.add_parser("status", help="显示状态；快照落后时自动从事件恢复")
     subparsers.add_parser("validate", help="验证事件账本与状态")
 
@@ -1581,7 +1598,7 @@ def main(argv: list[str] | None = None) -> int:
     profile_dir = args.profile_dir.resolve()
     try:
         if args.command == "init":
-            result = init_profile(profile_dir)
+            result = init_profile(profile_dir, demo=args.demo)
         elif args.command == "status":
             result = get_status(profile_dir)
         elif args.command == "validate":
