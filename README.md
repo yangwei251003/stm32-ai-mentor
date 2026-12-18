@@ -70,3 +70,7 @@ python -m venv .venv
 本机AI辅助定制项目，原开发与许可证记录声明所有教案、HAL用法片段、测试和状态脚本自主编写，未复制ST完整例程或第三方课程；[原许可登记](docs/research/03-license-register.md)保留引用边界。自有部分按[MIT](LICENSE)公开，外部工具/SDK/资料各自适用原协议。
 
 后续按真实课堂和授权硬件证据完善迁移体验；不把个人学习历史或当前受管配置上传。[PROVENANCE.md](PROVENANCE.md)与[CHANGELOG.md](CHANGELOG.md)记录此次范围。
+
+## 使用与边界 · 状态灯证据台
+
+本地打开 `examples/led-evidence.html`，分别推进逻辑样本、标记观测和判断节奏差异。纯教学样例，不代表实际板卡或固件验证，不写入档案。

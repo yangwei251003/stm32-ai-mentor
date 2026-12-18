@@ -1,0 +1,35 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{font:17px/1.7 system-ui;color:#162e45;background:#f6f6ef;max-width:810px;margin:6vh auto;padding:18px;overflow-wrap:anywhere}
+h1{line-height:1.25;font-size:clamp(28px,5vw,44px)}h2{font-size:21px}article,fieldset{background:white;border:1px solid #a2b3be;padding:clamp(16px,4vw,28px);margin:16px 0;min-width:0}
+button,label{font:inherit;cursor:pointer;display:block;padding:10px;margin:6px 0}
+button{border:none;background:#174d56;color:white}input{width:20px;height:20px;vertical-align:middle;accent-color:#145664}
+output{display:block;background:#dcefe5;color:#104538;padding:16px;white-space:pre-line}
+small{color:#46586d}button:focus-visible,input:focus-visible{outline:3px solid #8e4807;outline-offset:3px}</style><title>状态灯证据台</title><small>STM32 / 离线教学样例</small><h1>灯亮过，能证明什么？</h1>
+<p>目标是解释状态灯的明暗节奏。用逻辑样本推进时间，不连接板卡，不生成引脚或烧录指令。</p>
+<article><h2>01 · 仿真采样</h2><p>目标序列 · 亮、灭、亮、灭</p>
+<button id="step">推进一个采样点</button><p id="trace">尚未采样</p></article>
+<article><h2>02 · 实板记录</h2><label><input type="checkbox" id="board">我另有实板明暗序列和时间记录</label>
+<p>自述仅表示有记录。仍需另行复核测量条件与原始证据。</p></article>
+<article><h2>03 · 独立排错</h2><p>期望每个采样点切换一次。模拟记录为亮、亮、灭、灭。哪项解释与记录相符？</p>
+<button id="wrong">一直保持亮</button><button id="right">每两个采样点才切换</button><p id="why"></p></article>
+<output id="summary"></output><p>刷新清空，仅供课堂练习。三类证据互不替代。</p>
+<script>
+const el=id=>document.getElementById(id)
+let on=false, samples=[], solved=false, assisted=false
+function draw(){
+ el('summary').textContent=['仿真 · '+(samples.length===4?'四点匹配，逻辑示意':'待采样 '+(4-samples.length)+' 点'),
+ '实板 · '+(el('board').checked?'本人自述有记录，未验证':'缺少观测'),
+ '排错 · '+(solved?(assisted?'重试通过，待独立复测':'独立答对模拟题'):'待验证')].join('\n')
+}
+el('step').onclick=()=>{
+ on=!on
+ samples.push(on?'亮':'灭')
+ el('trace').textContent=samples.join(' → ')
+ el('step').disabled=samples.length===4
+ draw()
+}
+el('board').onchange=draw
+el('wrong').onclick=()=>{assisted=true;solved=false;el('why').textContent='第三点已经熄灭。再看相邻点。';draw()}
+el('right').onclick=()=>{solved=true;el('why').textContent='两点一组。仅凭这个序列还不能定位具体硬件故障。';draw()}
+draw()
+</script></html>

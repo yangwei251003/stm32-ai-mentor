@@ -883,8 +883,10 @@ def test_profile_updated_records_structured_hardware_and_toolchain_baselines(tmp
         },
     }
 
+    # An update without a name must preserve the initialized profile.
+    original = json.loads((profile / 'state.json').read_text(encoding='utf-8'))
     updated = record(profile, "learning.profile_updated", payload, 1)
-    assert updated["state"]["profile"]["name"] == "Kevin"
+    assert updated["state"]["profile"]["name"] == original["profile"]["name"]
     assert updated["state"]["profile"]["hardware_baseline"]["package"] == "LQFP48"
     assert updated["state"]["profile"]["toolchain_baseline"]["ide_version"] == "1.19.0"
 
